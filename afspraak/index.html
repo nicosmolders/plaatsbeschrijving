@@ -586,7 +586,7 @@ const MEUBILAIR_VANAF = 25;
       <div class="veld-rij wk-r3"><div class="veld"><label for="xp_straat_${n}">Straat *</label><input type="text" id="xp_straat_${n}" class="xp-straat" autocomplete="off" value="${v('straat')}"></div><div class="veld"><label for="xp_nr_${n}">Nr. *</label><input type="text" id="xp_nr_${n}" class="xp-nr" maxlength="8" value="${v('huisnummer')}"></div><div class="veld"><label for="xp_bus_${n}">Bus</label><input type="text" id="xp_bus_${n}" class="xp-bus" maxlength="8"></div></div>
       <div class="veld-rij wk-r2"><div class="veld"><label for="xp_pc_${n}">Postcode *</label><input type="text" id="xp_pc_${n}" class="xp-postcode" inputmode="numeric" maxlength="4" placeholder="3200" value="${v('postcode')}"></div><div class="veld"><label for="xp_gem_${n}">Gemeente *</label><input type="text" id="xp_gem_${n}" class="xp-gemeente" list="gemeentenLijst" value="${v('gemeente')}"></div></div>
       <label class="xp-meub" hidden><input type="checkbox" class="xp-meubcheck"><span>Inventaris meubilair <em class="xp-meubprijs"></em></span></label>
-      <div class="xp-wanneer"><span class="xp-wanneer-kop">Wanneer? <span class="optioneel">optioneel</span></span>
+      <div class="xp-wanneer"><span class="xp-wanneer-kop">Wanneer?</span>
         <button type="button" class="xp-zelfde" aria-pressed="false"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>Zelfde moment als pand 1</button></div>
       <div class="veld-rij xp-eigenmoment"><div class="veld"><label for="xp_datum_${n}">Voorkeursdatum</label><input type="date" id="xp_datum_${n}" class="xp-datum"></div>
         <div class="veld"><label for="xp_deel_${n}">Dagdeel</label><select id="xp_deel_${n}" class="xp-deel"><option value="">Geen voorkeur</option><option>Voormiddag</option><option>Namiddag</option></select></div></div>`;
@@ -604,7 +604,10 @@ const MEUBILAIR_VANAF = 25;
     const rijen = ak ? [ak, document.getElementById('straat')?.closest('.veld-rij'), document.getElementById('postcode')?.closest('.veld-rij')].filter(Boolean) : [];
     if (!k1 && n && rijen.length === 3 && ak.parentNode) {
       k1 = document.createElement('div'); k1.id = 'pand1Kaart';
-      k1.innerHTML = '<div class="wk-pand-kop" hidden><b class="wk-pand-titel">Pand 1</b><span class="xp-kaart-type"></span></div>';
+      k1.innerHTML = '<div class="wk-pand-kop" hidden><b class="wk-pand-titel">Pand 1</b></div><div class="veld-rij xp-p1rij" hidden><div class="veld"><label for="p1Type">Type pand *</label><select id="p1Type"></select></div></div>';
+      // Zelfde keuzeveld als in stap 1: wijzigen hier past het type van pand 1 overal aan.
+      k1.querySelector('#p1Type').innerHTML = pandVeld ? pandVeld.innerHTML : '';
+      k1.querySelector('#p1Type').addEventListener('change', (e) => { if (!pandVeld) return; pandVeld.value = e.target.value; pandVeld.dispatchEvent(new Event('change', { bubbles: true })); });
       ak.parentNode.insertBefore(k1, ak);
       rijen.forEach((el) => k1.appendChild(el));
     }
@@ -613,7 +616,8 @@ const MEUBILAIR_VANAF = 25;
       k1.classList.toggle('wk-pand', meer); k1.classList.toggle('xp-pand', meer);
       k1.querySelector('.wk-pand-kop').hidden = !meer;
       ak.hidden = meer;
-      k1.querySelector('.xp-kaart-type').textContent = (pandVeld && pandVeld.value) || '';
+      k1.querySelector('.xp-p1rij').hidden = !meer;
+      const t1 = k1.querySelector('#p1Type'); if (t1 && document.activeElement !== t1) t1.value = (pandVeld && pandVeld.value) || '';
     }
     // "Bemeubeld?" van pand 1 hoort bij meerdere panden in de kaart van pand 1, net als bij de andere
     // panden. Bij één pand staat het veld op zijn gewone plaats bij de supplementen.
@@ -622,7 +626,7 @@ const MEUBILAIR_VANAF = 25;
       const meer = n > 0 && !isWerken();
       if (meer && vb.parentNode !== k1) {
         if (!xpNummer.plek) { xpNummer.plek = document.createComment('veldBemeubeld'); vb.parentNode.insertBefore(xpNummer.plek, vb); }
-        k1.insertBefore(vb, k1.querySelector('.wk-pand-kop').nextSibling);
+        k1.querySelector('.xp-p1rij').appendChild(vb);
       } else if (!meer && vb.parentNode === k1 && xpNummer.plek && xpNummer.plek.parentNode) {
         xpNummer.plek.parentNode.insertBefore(vb, xpNummer.plek);
       }
