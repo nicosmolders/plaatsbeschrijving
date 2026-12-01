@@ -615,7 +615,20 @@ const MEUBILAIR_VANAF = 25;
       ak.hidden = meer;
       k1.querySelector('.xp-kaart-type').textContent = (pandVeld && pandVeld.value) || '';
     }
-    const bl = form.querySelector('label[for=bemeubeld]'); if (bl) bl.textContent = n ? 'Pand 1 bemeubeld? *' : 'Bemeubeld? *';
+    // "Bemeubeld?" van pand 1 hoort bij meerdere panden in de kaart van pand 1, net als bij de andere
+    // panden. Bij één pand staat het veld op zijn gewone plaats bij de supplementen.
+    const vb = document.getElementById('veldBemeubeld');
+    if (vb && k1) {
+      const meer = n > 0 && !isWerken();
+      if (meer && vb.parentNode !== k1) {
+        if (!xpNummer.plek) { xpNummer.plek = document.createComment('veldBemeubeld'); vb.parentNode.insertBefore(xpNummer.plek, vb); }
+        k1.insertBefore(vb, k1.querySelector('.wk-pand-kop').nextSibling);
+      } else if (!meer && vb.parentNode === k1 && xpNummer.plek && xpNummer.plek.parentNode) {
+        xpNummer.plek.parentNode.insertBefore(vb, xpNummer.plek);
+      }
+    }
+    const mb = document.querySelector('#meubVink b'); if (mb) mb.textContent = n && !isWerken() ? 'Inventaris meubilair pand 1' : 'Inventaris meubilair';
+    const bl = form.querySelector('label[for=bemeubeld]'); if (bl) bl.textContent = 'Bemeubeld? *';
   }
   function xpWerkBij() {
     [...xpLijst.children].forEach((k) => {
@@ -668,6 +681,7 @@ const MEUBILAIR_VANAF = 25;
   }
   function xpControle() {
     const lijst = xpLees();
+    if (lijst.length && !document.getElementById('bemeubeld')?.value) return 'Duid aan of pand 1 bemeubeld is.';
     for (let i = 0; i < lijst.length; i++) {
       const x = lijst[i], naam = `pand ${i + 2}`;
       if (!x.pandtype) return `Kies het type van ${naam}.`;
