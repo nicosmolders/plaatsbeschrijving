@@ -1,0 +1,10 @@
+/* Bestaande pagina's in de letters en kleuren van het nieuwe ontwerp. */
+:root{--inkt:#1b2a3a;--inkt-zacht:#42566b;--inkt-licht:#7a8a99;--blauw-diep:#00507f;--blauw-zacht:#e6f5ff;--grijs-sectie:#f3f9fd;--lijn:#dfe9f0;--lijn-licht:#e8eff4;--radius:16px;--radius-groot:24px}
+body{font-family:Figtree,system-ui,-apple-system,"Segoe UI",sans-serif}
+h1,h2,h3,h4{font-family:Outfit,system-ui,sans-serif;font-weight:600;letter-spacing:-.015em}
+.knop{border-radius:999px;font-family:Outfit,system-ui,sans-serif;font-weight:600}
+.knop-primair{background:#006ead;color:#fff;box-shadow:none}
+.knop-primair:hover{background:#00507f;box-shadow:none}
+.knop-tweede,.knop-licht{box-shadow:none}
+[hidden]{display:none!important}
+@media (max-width:600px){body{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}}
