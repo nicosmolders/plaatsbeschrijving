@@ -22,29 +22,87 @@
   qa('.keuze button').forEach(function(b){b.addEventListener('click',function(){toonTab(b.dataset.tab)})});
   qa('[data-open]').forEach(function(a){a.addEventListener('click',function(){toonTab(a.dataset.open)})});
 
-  var richting='in', dag='woensdag 16 december', uur='09u00';
+  // ===== Huur: de kalender toont de echte vrije momenten uit StatePro (functie "agenda") =====
+  var SB={url:'https://mxjwfzqroaylsytxtdtg.supabase.co',key:'sb_publishable_53Psgu6bEeKo6Q2ljf7auQ_gSNpWaXy',bedrijfId:'2405c237-5a2f-4906-89c3-df6d8dfda36c'};
+  function sbKop(extra){var h={'Content-Type':'application/json',apikey:SB.key,Authorization:'Bearer '+SB.key};for(var k in extra||{})h[k]=extra[k];return h}
+  function agenda(body){body.bedrijf_id=SB.bedrijfId;return fetch(SB.url+'/functions/v1/agenda',{method:'POST',headers:sbKop(),body:JSON.stringify(body)}).then(function(r){return r.json().catch(function(){return {}}).then(function(j){return {status:r.status,j:j}})})}
+  var richting='in', K={data:null,laadt:true,uit:false,dag:null,maand:null,uur:null,sleutel:'',meub:false,melding:''};
   function hoofd(t){return t.charAt(0).toUpperCase()+t.slice(1)}
   function duurTekst(min){var du=Math.floor(min/60), dm=min%60;return du?(du===1?'een':du)+' uur'+(dm?' en '+dm+' minuten':''):dm+' minuten'}
-  // duur van de opname in minuten: per type pand, uittrede 75% van intrede, 45 minuten erbij voor de inventaris van het meubilair, zoals in StatePro
-  function huurDuur(o,metMeubilair){var min=o&&o.dataset.duur?+o.dataset.duur:0; if(!min)return 0; if(richting!=='in')min=Math.max(15,Math.round(min*.75/15)*15); return min+(metMeubilair?45:0)}
-  function werkHuur(){
-    var o=q('#pand').selectedOptions[0], gekozen=!!(o&&o.dataset.in), opMaat=!!(o&&o.dataset.oa);
-    q('#pand').classList.toggle('leeg',!gekozen&&!opMaat);
-    q('#tariefHuur').innerHTML=opMaat?'<small>op aanvraag</small>':(gekozen?'€ '+o.dataset[richting]:'<small>vanaf</small> € '+(richting==='in'?140:125));
-    q('#huurMaat').hidden=!opMaat;
-    // duur per type pand: een uittrede duurt 75% van een intrede, afgerond op een kwartier
-    var min=gekozen?huurDuur(o,false):0;
-    q('#duurLabel').textContent=min?duurTekst(min):(opMaat?'duur op maat':'kies uw type pand voor de duur');
-    q('#dagLabel').textContent=hoofd(dag);
-    q('#bevestig').textContent='Leg '+dag+' om '+uur+' vast';
+  function datumTekst(iso,o){var p={timeZone:'UTC'};for(var k in o)p[k]=o[k];return new Date(iso+'T12:00:00Z').toLocaleDateString('nl-BE',p)}
+  function dagTekst(iso){return datumTekst(iso,{weekday:'long',day:'numeric',month:'long'})}
+  function uurTekst(u){return u.replace(':','u')}
+  function plusMaand(ym,n){var p=ym.split('-').map(Number);return new Date(Date.UTC(p[0],p[1]-1+n,1)).toISOString().slice(0,7)}
+  function soortNaam(){return richting==='in'?'Intrede (begin huur)':'Uittrede (einde huur)'}
+  function pandKeuze(){var o=q('#pand').selectedOptions[0];return o&&(o.dataset.in||o.dataset.oa)?o:null}
+  // de namen van de types zoals StatePro ze kent
+  function pandNaam(o){var t=o?o.textContent.trim():'';return t==='Studio of studentenkamer'?'Studio / studentenkamer':t}
+  function opMaat(){var o=pandKeuze();return !!(o&&o.dataset.oa)}
+  function heeftMoment(){return !K.uit&&!opMaat()&&!!(K.dag&&K.uur)}
+  function momentTekst(){return dagTekst(K.dag)+' om '+uurTekst(K.uur)}
+  function meubAan(){var c=q('#suMeub');return !!(c&&c.checked)}
+  // duur van de opname: StatePro rekent ze uit per type pand; de inventaris van het meubilair telt 45 minuten
+  function huurDuur(){var o=pandKeuze();if(!o||!o.dataset.in||!K.data||!K.data.duur_min)return 0;return K.data.duur_min+(meubAan()===K.meub?0:(meubAan()?45:-45))}
+  function laadKalender(){
+    if(opMaat()){K.laadt=false;tekenKalender();return}
+    var o=pandKeuze(), body={actie:'vrij',pandtype:o?pandNaam(o):'1-slaapkamerappartement',soort:soortNaam(),meubilair:!!o&&meubAan()}, sleutel=JSON.stringify(body);
+    if(sleutel===K.sleutel&&K.data){tekenKalender();return}
+    K.sleutel=sleutel;K.laadt=true;tekenKalender();
+    agenda(body).then(function(a){
+      if(K.sleutel!==sleutel)return;
+      var j=a.j; K.laadt=false; K.meub=body.meubilair;
+      K.uit=!(a.status===200&&j&&j.status==='ok'&&j.actief&&j.boekbaar&&j.dagen&&j.dagen.length);
+      K.data=K.uit?null:j; tekenKalender();
+    }).catch(function(){if(K.sleutel!==sleutel)return;K.laadt=false;K.uit=true;K.data=null;tekenKalender()});
   }
+  function tekenKalender(){
+    var o=pandKeuze(), maat=opMaat(), zonder=maat||(K.uit&&!K.laadt), kn=q('#bevestig');
+    q('#pand').classList.toggle('leeg',!o);
+    q('#tariefHuur').innerHTML=maat?'<small>op aanvraag</small>':(o?'€ '+o.dataset[richting]:'<small>vanaf</small> € '+(richting==='in'?140:125));
+    q('#eerst').hidden=zonder; q('#maand').hidden=zonder; q('.uren',q('#huurStap1')).hidden=zonder;
+    var m=q('#huurMaat'); m.hidden=!zonder&&!K.melding;
+    m.textContent=K.melding||(maat?'Voor dit type pand maken we een tarief op maat. U krijgt binnen 1 werkdag ons tarief en een voorstel van dag en uur.':'Vraag uw afspraak aan. U krijgt binnen 1 werkdag een voorstel van dag en uur.');
+    q('#huurStap1 h3').textContent=zonder?'Vraag uw afspraak aan':'Kies uw moment';
+    q('#huurStap1 .sub').hidden=zonder;
+    q('#huurStap1 > .klein').textContent=zonder?'U krijgt binnen 1 werkdag antwoord.':'U krijgt meteen een bevestiging per e-mail.';
+    q('#maand').classList.toggle('laadt',K.laadt);
+    if(zonder){kn.disabled=false;kn.textContent=maat?'Vraag uw tarief aan':'Vraag uw afspraak aan';return}
+    if(K.laadt||!K.data){kn.disabled=true;kn.textContent='Vrije momenten ophalen';q('#duurLabel').textContent='';return}
+    var dagen=K.data.dagen, per={}; dagen.forEach(function(x){per[x.datum]=x.tijden});
+    var eersteM=dagen[0].datum.slice(0,7), laatsteM=dagen[dagen.length-1].datum.slice(0,7);
+    if(!K.dag||!per[K.dag]){K.dag=dagen[0].datum;K.uur=per[K.dag][0]}
+    if(!K.maand||K.maand<eersteM||K.maand>laatsteM)K.maand=K.dag.slice(0,7);
+    if(K.dag.slice(0,7)!==K.maand){var e1=dagen.filter(function(x){return x.datum.indexOf(K.maand)===0})[0];if(e1){K.dag=e1.datum;K.uur=e1.tijden[0]}}
+    if(!K.uur||per[K.dag].indexOf(K.uur)<0)K.uur=per[K.dag][0];
+    var vandaag=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Brussels'});
+    var jm=K.maand.split('-').map(Number), eersteDag=K.maand+'-01', leeg=(new Date(eersteDag+'T12:00:00Z').getUTCDay()+6)%7, aantal=new Date(Date.UTC(jm[0],jm[1],0)).getUTCDate();
+    // weken die helemaal voorbij zijn, tonen we niet
+    var start=1;
+    if(K.maand===eersteM){var anker=vandaag.slice(0,7)===K.maand&&vandaag<dagen[0].datum?vandaag:dagen[0].datum, nr=+anker.slice(8);start=Math.max(1,nr-((leeg+nr-1)%7))}
+    var h='<span class="k">ma</span><span class="k">di</span><span class="k">wo</span><span class="k">do</span><span class="k">vr</span><span class="k">za</span><span class="k">zo</span>';
+    for(var i=0;i<(start===1?leeg:0);i++)h+='<span class="d ander"></span>';
+    for(var n=start;n<=aantal;n++){
+      var iso=K.maand+'-'+('0'+n).slice(-2);
+      h+=per[iso]?'<button type="button" data-dag="'+iso+'"'+(iso===K.dag?' class="s" aria-pressed="true"':'')+' aria-label="'+dagTekst(iso)+'">'+n+'</button>':'<span class="d'+(iso===vandaag?' nu" title="Vandaag':'')+'">'+n+'</span>';
+    }
+    q('#dagen').innerHTML=h;
+    q('#maand .m > span').textContent=hoofd(datumTekst(eersteDag,{month:'long',year:'numeric'}));
+    var pijlen=qa('#maand .pijlen button'); pijlen[0].disabled=K.maand<=eersteM; pijlen[1].disabled=K.maand>=laatsteM;
+    q('#uren').innerHTML=per[K.dag].map(function(u){return '<button type="button" data-uur="'+u+'"'+(u===K.uur?' class="s" aria-pressed="true"':'')+'>'+uurTekst(u)+'</button>'}).join('');
+    q('#eerst b').textContent=dagTekst(dagen[0].datum)+' om '+uurTekst(dagen[0].tijden[0]);
+    q('#dagLabel').textContent=hoofd(dagTekst(K.dag));
+    var min=huurDuur(); q('#duurLabel').textContent=min?duurTekst(min):'kies uw type pand voor de duur';
+    kn.disabled=false; kn.textContent='Leg '+momentTekst()+' vast';
+  }
+  function werkHuur(){K.melding='';laadKalender()}
   qa('#richting button').forEach(function(b){b.addEventListener('click',function(){qa('#richting button').forEach(function(x){x.classList.toggle('aan',x===b)});richting=b.dataset.r;werkHuur()})});
   q('#pand').addEventListener('change',werkHuur);
-  var dagKn=qa('#dagen button');
-  dagKn.forEach(function(b){b.addEventListener('click',function(){dagKn.forEach(function(x){x.classList.toggle('s',x.dataset.d===b.dataset.d)});dag=b.dataset.d;werkHuur()})});
-  qa('#uren button').forEach(function(b){b.addEventListener('click',function(){qa('#uren button').forEach(function(x){x.classList.toggle('s',x===b)});uur=b.textContent;werkHuur()})});
+  q('#dagen').addEventListener('click',function(e){var b=e.target.closest('button[data-dag]');if(!b)return;K.dag=b.dataset.dag;K.uur=null;K.melding='';tekenKalender()});
+  q('#uren').addEventListener('click',function(e){var b=e.target.closest('button[data-uur]');if(!b)return;K.uur=b.dataset.uur;K.melding='';tekenKalender()});
+  qa('#maand .pijlen button').forEach(function(b,i){b.addEventListener('click',function(){K.maand=plusMaand(K.maand,i?1:-1);tekenKalender()})});
+  q('#eerst').addEventListener('click',function(){if(!K.data)return;var d0=K.data.dagen[0];K.dag=d0.datum;K.maand=d0.datum.slice(0,7);K.uur=d0.tijden[0];tekenKalender()});
 
-  // huur: kalender, dan pand met supplementen, dan beide partijen, dan bevestiging (in het voorstel wordt niets verstuurd)
+  // huur: kalender, dan pand met supplementen, dan beide partijen, dan bevestiging 
   (function(){
     var s1=q('#huurStap1'), s2=q('#huurStap2'), s3=q('#huurStap3'), kl=q('#huurKlaar'), fout=q('#huurFout'), pand=q('#pand'), rol='verhuurder';
     function v(id){return q('#'+id).value.trim()}
@@ -55,8 +113,8 @@
     function samen(doel,alles){
       var o=pand.selectedOptions[0]; doel.innerHTML='';
       doel.appendChild(rij('Opdracht',(richting==='in'?'Intrede':'Uittrede')+', '+o.textContent.toLowerCase()));
-      doel.appendChild(rij('Moment',hoofd(dag)+' om '+uur));
-      var hd=huurDuur(o,q('#suMeub').checked); if(hd)doel.appendChild(rij('Duur','ongeveer '+duurTekst(hd)+(q('#suMeub').checked?', met inventaris':'')));
+      doel.appendChild(rij('Moment',heeftMoment()?hoofd(momentTekst()):'Wij stellen u een moment voor'));
+      var hd=heeftMoment()?huurDuur():0; if(hd)doel.appendChild(rij('Duur',duurTekst(hd)+(meubAan()?', met inventaris':'')));
       if(alles)doel.appendChild(rij('Adres',v('huStraat')+' '+v('huNr')+(v('huBus')?' bus '+v('huBus'):'')+', '+v('huPc')+' '+v('huGem')));
       doel.appendChild(rij('Tarief',o.dataset.oa?'op aanvraag':euro(o.dataset[richting])+' per partij'));
       if(q('#suMeub').checked)doel.appendChild(rij('Inventaris meubilair',o.dataset.meub?euro(o.dataset.meub)+' per partij':'op aanvraag'));
@@ -86,19 +144,32 @@
     q('#bevestig').addEventListener('click',function(){
       var o=pand.selectedOptions[0];
       if(!o||(!o.dataset.in&&!o.dataset.oa)){fout.hidden=false;pand.classList.add('fout');pand.focus();return}
+      if(K.laadt)return;
+      q('#huurVerstuur').textContent=heeftMoment()?'Bevestig mijn afspraak':'Verstuur mijn aanvraag';
+      q('#huurStap3 > .klein').textContent=(heeftMoment()?'U krijgt meteen een bevestiging per e-mail.':'U krijgt binnen 1 werkdag antwoord.')+' U betaalt nu nog niets.';
       q('#huurFout2').hidden=true; werkStap2(); toon(s2);
     });
     // de twee registraties sluiten elkaar uit
     q('#suRegVol').addEventListener('change',function(){if(this.checked)q('#suRegPb').checked=false});
     q('#suRegPb').addEventListener('change',function(){if(this.checked)q('#suRegVol').checked=false});
     qa('.hu-supp input').forEach(function(c){c.addEventListener('change',werkStap2)});
-    q('#huurTerug').addEventListener('click',function(){toon(s1)});
+    q('#huurTerug').addEventListener('click',function(){toon(s1);laadKalender()});
     q('#huurTerug2').addEventListener('click',function(){toon(s2)});
     s2.addEventListener('input',function(){q('#huurFout2').hidden=true});
     s3.addEventListener('input',function(){q('#huurFout3').hidden=true});
     q('#huurNaar3').addEventListener('click',function(){
-      if(!v('huStraat')||!v('huNr')||!/^\d{4}$/.test(v('huPc'))||!v('huGem')){var f=q('#huurFout2');f.textContent='Vul het volledige adres in, met een postcode van vier cijfers.';f.hidden=false;return}
-      q('#huurFout3').hidden=true; werkRol(); toon(s3);
+      var f=q('#huurFout2'), kn=this;
+      if(!v('huStraat')||!v('huNr')||!/^[1-9]\d{3}$/.test(v('huPc'))||!v('huGem')){f.textContent='Vul het volledige adres in, met een postcode van vier cijfers.';f.hidden=false;return}
+      function door(){q('#huurFout3').hidden=true; werkRol(); toon(s3)}
+      if(!heeftMoment()||meubAan()===K.meub){door();return}
+      // met of zonder inventaris duurt de opname anders: nakijken of het gekozen moment dan nog vrij is
+      kn.disabled=true;
+      agenda({actie:'vrij',pandtype:pandNaam(pand.selectedOptions[0]),soort:soortNaam(),meubilair:meubAan()}).then(function(a){
+        kn.disabled=false;
+        var d=((a.j&&a.j.dagen)||[]).filter(function(x){return x.datum===K.dag})[0];
+        if(a.status===200&&a.j&&a.j.status==='ok'&&!(d&&d.tijden.indexOf(K.uur)>=0)){f.textContent='Met de inventaris van het meubilair duurt de opname langer en past ze niet meer op '+momentTekst()+'. Ga terug en kies een ander moment.';f.hidden=false;return}
+        door();
+      }).catch(function(){kn.disabled=false;door()});
     });
     qa('#huRol button').forEach(function(b){b.addEventListener('click',function(){rol=b.dataset.rol;werkRol()})});
     ['hh','hv'].forEach(function(p){q('#'+p+'Later').addEventListener('change',werkRol)});
@@ -132,10 +203,83 @@
       else t=partijFout('hv','verhuurder')||partijFout('hh','huurder');
       if(!t&&!q('#huAkkoord').checked)t='Vink aan dat u akkoord gaat met de algemene voorwaarden en de privacyverklaring.';
       if(t){var f=q('#huurFout3');f.textContent=t;f.hidden=false;return}
-      q('#huurDank').textContent='Bedankt, '+v('huVoornaam')+'. U krijgt binnen 1 werkdag een bevestiging van uw afspraak.';
-      samen(q('#huurSamen2'),true); toon(kl);
+      if(!geldigMail(v('huMail'))){t='Uw e-mailadres klopt niet. Kijk het even na.'}
+      else if(!geldigTel(v('huTel'))){t='Uw telefoonnummer klopt niet. Kijk het even na.'}
+      if(t){var f2=q('#huurFout3');f2.textContent=t;f2.hidden=false;return}
+      verstuurHuur(this);
     });
-    q('#huurOpnieuw').addEventListener('click',function(){qa('input[type=text],textarea',q('[data-paneel=huur]')).forEach(function(e){e.value=''});qa('input[type=checkbox]',q('[data-paneel=huur]')).forEach(function(e){e.checked=false});rol='verhuurder';qa('.hu-extra').forEach(function(e){e.innerHTML=''});qa('[data-plus-partij]').forEach(function(k){k.hidden=false});toon(s1)});
+    function geldigMail(m){return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(m)}
+    function geldigTel(x){var c=x.replace(/\D/g,'');return c.length>=9&&c.length<=15}
+    function persoon(vn,an,tel,mail){return {voornaam:vn,achternaam:an,naam:(vn+' '+an).trim(),email:mail||null,telefoon:tel||null}}
+    function partij(pre,wie){
+      var lijst=[];
+      if(rol===wie)lijst.push(persoon(v('huVoornaam'),v('huNaam'),v('huTel'),v('huMail')));
+      else if(!q('#'+pre+'Later').checked)lijst.push(persoon(v(pre+'Voornaam'),v(pre+'Naam'),v(pre+'Tel'),v(pre+'Mail')));
+      qa('#'+pre+'Extra .hu-persoon').forEach(function(x){var g=function(k){return q('[data-v='+k+']',x).value.trim()};lijst.push(persoon(g('voornaam'),g('naam'),g('tel'),g('mail')))});
+      return lijst;
+    }
+    function verstuurHuur(kn){
+      var o=pand.selectedOptions[0], f=q('#huurFout3'), tekstKn=kn.textContent;
+      var herkomst='Binnengekomen via rechtstreeks, startpagina '+location.pathname;
+      try{
+        var landing=sessionStorage.getItem('ipb_landing')||location.pathname, ref=sessionStorage.getItem('ipb_referrer')||'rechtstreeks', camp=sessionStorage.getItem('ipb_campagne');
+        var bron=ref==='rechtstreeks'?'rechtstreeks':(ref.indexOf('google')>=0?'Google':ref.replace(/^https?:\/\//,'').split('/')[0]);
+        herkomst='Binnengekomen via '+bron+', startpagina '+landing+(camp?' ('+camp+')':'');
+      }catch(e){}
+      var supp=[]; if(q('#suRegVol').checked)supp.push('Registratie huurcontract + plaatsbeschrijving (€ 49)'); if(q('#suRegPb').checked)supp.push('Registratie enkel plaatsbeschrijving (€ 35)'); if(q('#suSpoed').checked)supp.push('Spoedverslag binnen 24 uur (€ 50)');
+      var vh=partij('hv','verhuurder'), hh=partij('hh','huurder');
+      function lijn(titel,lijst,later){var r=lijst.map(function(x,i){return titel+' '+(i+1)+': '+[x.naam,x.email,x.telefoon].filter(Boolean).join(', ')}); if(later)r.push(titel+': gegevens volgen'); return r}
+      var rolNaam={verhuurder:'Verhuurder / eigenaar',huurder:'Huurder',kantoor:'Kantoor of andere'}[rol];
+      var notitie=[herkomst,
+        'Algemene voorwaarden v1.0 + privacyverklaring aanvaard op '+new Date().toLocaleString('nl-BE'),
+        'Rol: '+rolNaam, 'Opdracht: '+soortNaam(), 'Type pand: '+pandNaam(o),
+        o.dataset.in?'Tarief: € '+o.dataset[richting]+' per partij':'Tarief op aanvraag',
+        meubAan()&&'Bemeubeld: Bemeubeld', meubAan()&&'Inventaris meubilair: ja'+(o.dataset.meub?' (€ '+o.dataset.meub+' p.p.)':''),
+        supp.length&&'Supplementen: '+supp.join(' · ')
+      ].concat(lijn('Verhuurder',vh,rol!=='verhuurder'&&q('#hvLater').checked),lijn('Huurder',hh,rol!=='huurder'&&q('#hhLater').checked),[
+        rol==='kantoor'&&v('huKantoor')&&'Bedrijf: '+v('huKantoor'),
+        v('huBericht')&&'Bericht: '+v('huBericht')]).filter(Boolean).join('\n');
+      var lead={bedrijf_id:SB.bedrijfId,naam:(v('huVoornaam')+' '+v('huNaam')).trim(),email:v('huMail'),telefoon:v('huTel'),
+        adres:v('huStraat')+' '+v('huNr')+(v('huBus')?' bus '+v('huBus'):'')+', '+v('huPc')+' '+v('huGem'),
+        gewenste_datum:null,bron:'intake',status:'nieuw',gelezen:false,notities:notitie};
+      var gesplitst={straat:v('huStraat'),huisnummer:v('huNr'),busnummer:v('huBus')||null,postcode:v('huPc'),gemeente:v('huGem')};
+      var namen={voornaam:v('huVoornaam'),achternaam:v('huNaam')};
+      if(rol==='kantoor'&&v('huKantoor'))namen.bedrijf=v('huKantoor');
+      if(hh.length)namen.huurders=hh; if(vh.length)namen.verhuurders=vh;
+      function samenvoeg(){var r={};[].forEach.call(arguments,function(x){for(var k in x)r[k]=x[k]});return r}
+      function stuur(data){return fetch(SB.url+'/rest/v1/leads',{method:'POST',headers:sbKop({Prefer:'return=minimal'}),body:JSON.stringify(data)})}
+      // kent de databank een kolom nog niet, dan zonder: alles staat ook leesbaar in de notitie
+      function stuurVeilig(){
+        return stuur(samenvoeg(lead,gesplitst,namen)).then(function(r){
+          if(r.ok)return r;
+          return r.text().then(function(tx){ if(!/column|schema cache/i.test(tx))throw new Error(tx); return stuur(samenvoeg(lead,gesplitst)).then(function(r2){ if(r2.ok)return r2; return stuur(lead).then(function(r3){if(!r3.ok)throw new Error('niet bewaard');return r3})})});
+        });
+      }
+      function klaar(vast,voorkeur){
+        q('#huurKlaar h3').textContent=vast?'Uw afspraak staat vast.':'Uw aanvraag is binnen.';
+        q('#huurDank').textContent='Bedankt, '+v('huVoornaam')+'. '+(vast?'We komen langs op '+momentTekst()+'. U krijgt meteen een bevestiging per e-mail.':(voorkeur?'Uw voorkeur voor '+momentTekst()+' bevestigen we binnen 1 werkdag.':'U hoort binnen 1 werkdag van ons.'));
+        samen(q('#huurSamen2'),true); toon(kl);
+        if(window.ipbMeet)window.ipbMeet('generate_lead',{formulier:'kaart',opdracht:soortNaam(),type_pand:pandNaam(o),afspraak:vast?'ja':'nee'});
+        K.sleutel='';K.data=null;
+      }
+      function mis(){f.textContent='Het versturen lukte niet. Bel of mail ons gerust, dan regelen we het meteen.';f.hidden=false;kn.disabled=false;kn.textContent=tekstKn}
+      kn.disabled=true; kn.textContent='Bezig met versturen';
+      if(!heeftMoment()){stuurVeilig().then(function(){kn.disabled=false;kn.textContent=tekstKn;klaar(false,false)}).catch(mis);return}
+      agenda({actie:'boek',start:K.dag+'T'+K.uur,lead:samenvoeg(lead,gesplitst,namen),pandtype:pandNaam(o),soort:soortNaam(),meubilair:meubAan()}).then(function(a){
+        var j=a.j||{};
+        if(a.status===409||j.status==='bezet'){
+          kn.disabled=false;kn.textContent=tekstKn;K.sleutel='';K.data=null;K.uur=null;
+          toon(s1);laadKalender();K.melding='Dit moment is net door iemand anders vastgelegd. Kies een ander moment.';tekenKalender();return;
+        }
+        if(a.status===200&&j.status==='ok'&&j.id){kn.disabled=false;kn.textContent=tekstKn;klaar(true,false);return}
+        throw new Error('niet vastgelegd');
+      }).catch(function(){
+        // vastleggen lukte technisch niet: de aanvraag gaat door met het gekozen moment als voorkeur
+        lead.notities+='\nGekozen moment (nog te bevestigen): '+momentTekst(); lead.gewenste_datum=K.dag;
+        stuurVeilig().then(function(){kn.disabled=false;kn.textContent=tekstKn;klaar(false,true)}).catch(mis);
+      });
+    }
+    q('#huurOpnieuw').addEventListener('click',function(){qa('input[type=text],textarea',q('[data-paneel=huur]')).forEach(function(e){e.value=''});qa('input[type=checkbox]',q('[data-paneel=huur]')).forEach(function(e){e.checked=false});rol='verhuurder';qa('.hu-extra').forEach(function(e){e.innerHTML=''});qa('[data-plus-partij]').forEach(function(k){k.hidden=false});toon(s1);K.dag=null;K.uur=null;K.melding='';laadKalender()});
   })();
 
   // ===== werken: zelfde panden, opties en tarieven als de configurator op de huidige site =====
@@ -382,11 +526,6 @@
   });
   function werkWerken(){wkTeken()}
   wkTeken();
-  q('#eerst').addEventListener('click',function(){
-    dagKn.forEach(function(x){x.classList.toggle('s',x.dataset.d==='woensdag 16 december')});
-    qa('#uren button').forEach(function(x){x.classList.toggle('s',x.textContent==='09u00')});
-    dag='woensdag 16 december';uur='09u00';werkHuur();
-  });
   werkHuur();werkWerken();
   // tabblad uit het adres (?tab=werken) en vanuit het hulpje
   var tab=(new URLSearchParams(location.search)).get('tab');

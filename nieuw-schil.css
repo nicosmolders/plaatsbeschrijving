@@ -21,6 +21,9 @@ body{margin:0}
 :where(.ns) img{height:auto}
 .ns img{max-width:100%}
 .ns [hidden]{display:none!important}
+.ns .maand.laadt{opacity:.45;pointer-events:none}
+.ns .pijlen button:disabled{opacity:.35;cursor:default}
+.ns .knop:disabled{opacity:.6;cursor:default}
 html{scroll-behavior:smooth;scroll-padding-top:96px}
 @media (max-width:600px){body{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}}
 .ns .klein-voet a{display:inline;padding:0}
