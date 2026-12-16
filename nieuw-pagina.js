@@ -314,7 +314,7 @@
   function wkLeegAdres(){return {straat:'',nr:'',bus:'',pc:'',gem:''}}
   function wkNieuwPand(ligging){var p=wkLeegAdres();p.ligging=ligging||'naburig';p.type='';p.lagen=2;p.scope='volledig';p.gemeen=false;p.gemLagen=0;p.eigenaar='heb';p.evoornaam='';p.enaam='';p.etel='';p.email='';return p}
   var wk;
-  function wkBegin(){wk={fase:'aanvang',datum:'',openbaar:false,werf:wkLeegAdres(),stap:1,open:0,klaar:false,fout:'',voornaam:'',naam:'',bedrijf:'',tel:'',mail:'',bericht:'',panden:[wkNieuwPand()]}}
+  function wkBegin(){wk={fase:'aanvang',datum:'',openbaar:false,akkoord:false,bezig:false,werf:wkLeegAdres(),stap:1,open:0,klaar:false,fout:'',voornaam:'',naam:'',bedrijf:'',tel:'',mail:'',bericht:'',panden:[wkNieuwPand()]}}
   wkBegin();
   var WK_GROEPEN=[['Appartementen',['studio','appartement']],['Woningen',['rijwoning','halfopen','open']],['Overige',['garage']],['Op aanvraag',['commercieel','kantoor','andere']]];
   function wkEuro(n){return '€ '+Number(n).toLocaleString('nl-BE',{minimumFractionDigits:0,maximumFractionDigits:2})}
@@ -466,11 +466,12 @@
       +'<div class="wk-twee">'+wkVeld('Voornaam','voornaam',wk.voornaam,'',{a:' autocomplete="given-name"'})+wkVeld('Naam','naam',wk.naam,'',{a:' autocomplete="family-name"'})+wkVeld('Telefoon','tel',wk.tel,'',{a:' inputmode="tel" autocomplete="tel"'})+wkVeld('E-mailadres','mail',wk.mail,'',{a:' inputmode="email" autocomplete="email"'})+'</div>'
       +wkVeld('Bedrijf <em>optioneel</em>','bedrijf',wk.bedrijf,'',{k:'breed'})
       +'<label class="wk-veld breed"><span>Bericht <em>optioneel</em></span><textarea data-veld="bericht" rows="3">'+wkEsc(wk.bericht)+'</textarea></label>'
-      +wkNav(3,'Verstuur mijn aanvraag','data-verstuur')
+      +'<label class="hu-vink akkoord"><input type="checkbox" data-vink="akkoord"'+(wk.akkoord?' checked':'')+'><span>Ik ga akkoord met de <a href="/voorwaarden/" target="_blank" rel="noopener">algemene voorwaarden</a> en de <a href="/privacy/" target="_blank" rel="noopener">privacyverklaring</a>.</span></label>'
+      +wkNav(3,wk.bezig?'Bezig met versturen':'Verstuur mijn aanvraag','data-verstuur'+(wk.bezig?' disabled':''))
       +'<p class="klein">U krijgt binnen 1 werkdag een bevestiging. U betaalt nu nog niets.</p>';
   }
   function wkKlaar(){
-    return '<div class="wk-klaar"><i><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.500 4.500 4.500L19 7.500" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/></svg></i><h3>Uw aanvraag is binnen.</h3><p>Bedankt'+(wk.voornaam.trim()?', '+wkEsc(wk.voornaam.trim()):'')+'. U krijgt binnen 1 werkdag een bevestiging met dit overzicht. Daarna spreken wij met de eigenaars af.</p></div><button type="button" class="knop licht vol" data-opnieuw>Nieuwe aanvraag</button>';
+    return '<div class="wk-klaar"><i><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.500 4.500 4.500L19 7.500" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/></svg></i><h3>Uw aanvraag is binnen.</h3><p>Bedankt'+(wk.voornaam.trim()?', '+wkEsc(wk.voornaam.trim()):'')+'. U hoort binnen 1 werkdag van ons. Daarna spreken wij met de eigenaars af.</p></div><button type="button" class="knop licht vol" data-opnieuw>Nieuwe aanvraag</button>';
   }
   function wkTeken(){
     var kop=wk.klaar?'':'<div class="wk-hoofd"><h3>Bereken uw tarief</h3><span>Stap '+wk.stap+' / '+WK_STAPPEN.length+'</span></div>'+wkStappen();
@@ -481,6 +482,7 @@
   function wkAdresFout(){
     if(!wkAdresVol(wk.werf))return 'Vul het volledige werfadres in, met een postcode van vier cijfers.';
     var fout=''; wk.panden.forEach(function(p,i){if(!fout&&p.ligging!=='werfadres'&&!wkAdresVol(p))fout='Vul bij pand '+(i+1)+' het volledige adres in, met een postcode van vier cijfers.'});
+    if(WK.contact[wk.fase])wk.panden.forEach(function(p,i){if(!fout&&p.ligging!=='werfadres'&&p.eigenaar!=='geen'&&!p.etel.trim()&&!p.email.trim())fout='Vul bij pand '+(i+1)+' een telefoonnummer of e-mailadres van de eigenaar in, of vink aan dat u die gegevens niet hebt.'});
     return fout;
   }
   function wkNaar(nr){
@@ -509,8 +511,14 @@
     if(d.weg!==undefined){wk.panden.splice(+d.weg,1);wk.open=-1;wk.fout='';wkTeken();return}
     if('plus' in d){ if(wk.panden.length<WK.maxPanden){wk.panden.push(wkNieuwPand());wk.open=wk.panden.length-1;wk.fout='';wkTeken()} return}
     if('verstuur' in d){
-      if(!wk.voornaam.trim()||!wk.naam.trim()){wk.fout='Vul uw voornaam en naam in.'} else if(!wk.tel.trim()&&!wk.mail.trim()){wk.fout='Vul een telefoonnummer of e-mailadres in.'} else {wk.fout='';wk.klaar=true}
-      wkTeken(); if(wk.klaar)wkInBeeld(); return}
+      var ml=wk.mail.trim(), tl=wk.tel.replace(/\D/g,'');
+      if(!wk.voornaam.trim()||!wk.naam.trim())wk.fout='Vul uw voornaam en naam in.';
+      else if(!wk.tel.trim()||!ml)wk.fout='Vul uw telefoonnummer en uw e-mailadres in.';
+      else if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(ml))wk.fout='Uw e-mailadres klopt niet. Kijk het even na.';
+      else if(tl.length<9||tl.length>15)wk.fout='Uw telefoonnummer klopt niet. Kijk het even na.';
+      else if(!wk.akkoord)wk.fout='Vink aan dat u akkoord gaat met de algemene voorwaarden en de privacyverklaring.';
+      else {wk.fout='';wk.bezig=true;wkTeken();wkVerstuur();return}
+      wkTeken(); return}
     if('opnieuw' in d){wkBegin();wkTeken();wkInBeeld()}
   });
   wkApp.addEventListener('input',function(e){
@@ -521,9 +529,91 @@
   wkApp.addEventListener('change',function(e){
     var el=e.target, d=el.dataset, p=d.i!==undefined?wk.panden[+d.i]:null;
     if(d.vink==='zoek'&&p){p.eigenaar=el.checked?'geen':'heb';wkTeken();return}
+    if(d.vink==='akkoord'){wk.akkoord=el.checked;var ft=q('.wk-fout',wkApp);if(ft){ft.remove();wk.fout=''}return}
     if(d.vink){ if(p)p[d.vink]=el.checked; else wk[d.vink]=el.checked; wkTeken();return }
     if(d.kies==='type'&&p){p.type=el.value; var t=wkT(p); p.lagen=t&&t.basis?t.basis:1; wk.fout=''; wkTeken()}
   });
+  // ===== Werken: de aanvraag gaat als lead naar StatePro, met de panden en de offerte in leads.werken =====
+  // Zelfde vorm als het vroegere aanvraagformulier (een dossier per pand), aangevuld met volumekorting en btw.
+  function wkAanvraag(){
+    var f=wk.fase, tot=wkTotaal(), n=wk.panden.length, factor=tot.korting?(100-WK.volume.procent)/100:1;
+    var openbaarOp=wk.openbaar?Math.max(0,wk.panden.map(function(p){return p.ligging}).indexOf('werfadres')):-1;
+    var panden=wk.panden.map(function(p,i){
+      var t=wkT(p), r=wkPand(p), buur=p.ligging==='naburig', lagen=t.vast?t.vast:(wkMetLagen(t)?p.lagen:t.basis), extraL=t.groep&&t.groep!=='garage'&&lagen>t.basis?lagen-t.basis:0;
+      var zoek=buur&&p.eigenaar==='geen', heeftE=buur&&!zoek&&(p.evoornaam.trim()||p.enaam.trim()||p.email.trim()||p.etel.trim());
+      var bruto=r.bedrag===null?null:r.bedrag+(i===openbaarOp?WK.openbaar[f]:0);
+      return {nr:i+1,ligging:p.ligging,scope:p.ligging==='werfadres'?'volledig':p.scope,type:t.id,type_label:t.label,
+        bouwlagen:t.groep?lagen:null,extra_bouwlagen:extraL,
+        straat:buur?p.straat.trim():null,huisnummer:buur?p.nr.trim():null,busnummer:buur?(p.bus.trim()||null):null,postcode:buur?p.pc.trim():null,gemeente:buur?p.gem.trim():null,
+        eigenaar:heeftE?{voornaam:p.evoornaam.trim()||null,naam:p.enaam.trim()||null,email:p.email.trim()||null,telefoon:p.etel.trim()||null}:null,
+        geen_contact:zoek,prijs_zonder_korting:bruto,prijs:bruto===null?null:Math.round(bruto*factor*100)/100,op_aanvraag:r.bedrag===null,
+        supplementen:{openbaar_domein:i===openbaarOp,inkomhal:wkGebouw(t)&&p.gemeen,gang_verdiepingen:wkGebouw(t)&&p.gemeen?p.gemLagen:0,traphal_verdiepingen:wkGebouw(t)&&p.gemeen?p.gemLagen:0}};
+    });
+    // afronding van de korting per pand: het laatste pand met een prijs vangt het verschil op, zodat de som van de panden het totaal is
+    var somP=0, laatste=null; panden.forEach(function(x){if(x.prijs!==null){somP+=x.prijs;laatste=x}});
+    if(laatste)laatste.prijs=Math.round((laatste.prijs+tot.som-somP)*100)/100;
+    return {prijslijst:'2026-12',btw:'21%',fase:f,panden:panden,regels:[],extra:{},
+      subtotaal:tot.bruto,korting:tot.korting?{procent:WK.volume.procent,bedrag:tot.korting,reden:'volumekorting vanaf '+WK.volume.vanaf+' panden'}:null,
+      totaal:tot.som,btw_procent:21,btw_bedrag:tot.btw,totaal_incl:tot.incl,opAanvraag:tot.opAanvraag};
+  }
+  function wkVerstuur(){
+    var w=wkAanvraag(), a=wk.werf, werf=(a.straat.trim()+' '+a.nr.trim()+(a.bus.trim()?' bus '+a.bus.trim():'')+', '+a.pc.trim()+' '+a.gem.trim());
+    var herkomst='Binnengekomen via rechtstreeks, startpagina '+location.pathname;
+    try{
+      var landing=sessionStorage.getItem('ipb_landing')||location.pathname, ref=sessionStorage.getItem('ipb_referrer')||'rechtstreeks', camp=sessionStorage.getItem('ipb_campagne');
+      var bron=ref==='rechtstreeks'?'rechtstreeks':(ref.indexOf('google')>=0?'Google':ref.replace(/^https?:\/\//,'').split('/')[0]);
+      herkomst='Binnengekomen via '+bron+', startpagina '+landing+(camp?' ('+camp+')':'');
+    }catch(e){}
+    var regels=[herkomst,'Algemene voorwaarden v1.0 + privacyverklaring aanvaard op '+new Date().toLocaleString('nl-BE'),
+      'Opdracht: Plaatsbeschrijving '+(w.fase==='einde'?'einde':'aanvang')+' werken'];
+    if(wk.datum)regels.push((w.fase==='einde'?'Einde van de werken':'Start van de werken')+': '+new Date(wk.datum+'T12:00:00').toLocaleDateString('nl-BE'));
+    w.panden.forEach(function(p){
+      var d=[p.type_label,p.ligging==='werfadres'?'werfadres':'naburig pand',p.scope==='volledig'?'volledig':'enkel aanpalende ruimtes'], sp=p.supplementen;
+      if(p.extra_bouwlagen)d.push(p.bouwlagen+' verdiepingen');
+      if(p.geen_contact)d.push('contactgegevens op te zoeken');
+      if(sp.openbaar_domein)d.push('openbaar domein');
+      if(sp.inkomhal)d.push('gemeenschappelijke delen: inkomhal'+(sp.gang_verdiepingen?', gang en traphal op '+sp.gang_verdiepingen+' '+wkMv(sp.gang_verdiepingen):''));
+      var adres=p.ligging==='werfadres'?werf:p.straat+' '+p.huisnummer+(p.busnummer?' bus '+p.busnummer:'')+', '+p.postcode+' '+p.gemeente;
+      regels.push('Pand '+p.nr+': '+d.join(', ')+'; '+adres+'; '+(p.op_aanvraag?'tarief op aanvraag':wkEuro2(p.prijs_zonder_korting)));
+      if(p.eigenaar)regels.push('Eigenaar pand '+p.nr+': '+[[p.eigenaar.voornaam,p.eigenaar.naam].filter(Boolean).join(' '),p.eigenaar.email,p.eigenaar.telefoon].filter(Boolean).join(', '));
+    });
+    if(w.korting)regels.push('Subtotaal: '+wkEuro2(w.subtotaal),'Volumekorting '+w.korting.procent+'%: - '+wkEuro2(w.korting.bedrag));
+    regels.push('Tarief werken: '+wkEuro2(w.totaal)+' excl. btw, '+wkEuro2(w.btw_bedrag)+' btw (21%), '+wkEuro2(w.totaal_incl)+' incl. btw'+(w.opAanvraag?', plus de panden op aanvraag':''));
+    if(wk.bedrijf.trim())regels.push('Bedrijf: '+wk.bedrijf.trim());
+    if(wk.bericht.trim())regels.push('Bericht: '+wk.bericht.trim());
+    var lead={bedrijf_id:SB.bedrijfId,naam:(wk.voornaam.trim()+' '+wk.naam.trim()),email:wk.mail.trim(),telefoon:wk.tel.trim(),adres:werf,gewenste_datum:null,bron:'intake',status:'nieuw',gelezen:false,notities:regels.join('\n')};
+    var gesplitst={straat:a.straat.trim(),huisnummer:a.nr.trim(),busnummer:a.bus.trim()||null,postcode:a.pc.trim(),gemeente:a.gem.trim()};
+    var namen={voornaam:wk.voornaam.trim(),achternaam:wk.naam.trim()}; if(wk.bedrijf.trim())namen.bedrijf=wk.bedrijf.trim();
+    var extra={type_opdracht:w.fase==='einde'?'einde_werken':'aanvang_werken',aantal_panden:w.panden.length,deadline:w.fase==='aanvang'&&wk.datum?wk.datum:null,geschatte_prijs:w.totaal,werken:w};
+    function voeg(){var r={};[].forEach.call(arguments,function(x){for(var k in x)r[k]=x[k]});return r}
+    function stuur(data){return fetch(SB.url+'/rest/v1/leads',{method:'POST',headers:sbKop({Prefer:'return=minimal'}),body:JSON.stringify(data)})}
+    // kent de databank een kolom nog niet, dan zonder: alles staat ook leesbaar in de notitie
+    var pogingen=[voeg(lead,gesplitst,namen,extra),voeg(lead,gesplitst),lead];
+    function probeer(i){return stuur(pogingen[i]).then(function(r){ if(r.ok)return r; return r.text().then(function(tx){ if(i<pogingen.length-1&&/column|schema cache/i.test(tx))return probeer(i+1); throw new Error(tx)})})}
+    probeer(0).then(function(){
+      wk.bezig=false;wk.klaar=true;wkTeken();wkInBeeld();
+      if(window.ipbMeet)window.ipbMeet('generate_lead',{formulier:'kaart',opdracht:w.fase==='einde'?'einde werken':'aanvang werken',type_pand:'werken',panden:w.panden.length});
+    }).catch(function(){wk.bezig=false;wk.fout='Het versturen lukte niet. Bel of mail ons gerust, dan regelen we het meteen.';wkTeken()});
+  }
+  // ===== Kantoor: een korte vraag naar de tarieven voor kantoren, als aanvraag in StatePro =====
+  (function(){
+    var pn=q('[data-paneel=kantoor]'), kn=q('button.knop',pn), fout=document.createElement('p'); fout.className='wk-fout'; fout.hidden=true; kn.parentNode.insertBefore(fout,kn);
+    pn.addEventListener('input',function(){fout.hidden=true});
+    kn.addEventListener('click',function(){
+      var naam=q('#kn').value.trim(), mail=q('#km').value.trim(), t='';
+      if(!naam)t='Vul de naam van uw kantoor in.'; else if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(mail))t='Vul een geldig e-mailadres in.';
+      if(t){fout.textContent=t;fout.hidden=false;return}
+      var tekst=kn.textContent; kn.disabled=true; kn.textContent='Bezig met versturen';
+      var lead={bedrijf_id:SB.bedrijfId,naam:naam,email:mail,bron:'intake',status:'nieuw',gelezen:false,notities:'Binnengekomen via de website, startpagina '+location.pathname+'\nRol: Immokantoor\nVraag: de tarieven voor kantoren'};
+      function stuur(d){return fetch(SB.url+'/rest/v1/leads',{method:'POST',headers:sbKop({Prefer:'return=minimal'}),body:JSON.stringify(d)})}
+      var metBedrijf={};for(var k in lead)metBedrijf[k]=lead[k];metBedrijf.bedrijf=naam;
+      stuur(metBedrijf).then(function(r){return r.ok?r:stuur(lead)}).then(function(r){
+        if(!r.ok)throw new Error('niet bewaard');
+        pn.innerHTML='<div class="wk-klaar"><i><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></i><h3>Uw vraag is binnen.</h3><p>Bedankt. U krijgt binnen 1 werkdag onze tarieven voor kantoren.</p></div>';
+        if(window.ipbMeet)window.ipbMeet('generate_lead',{formulier:'kaart',opdracht:'kantoor'});
+      }).catch(function(){kn.disabled=false;kn.textContent=tekst;fout.textContent='Het versturen lukte niet. Bel of mail ons gerust.';fout.hidden=false});
+    });
+  })();
   function werkWerken(){wkTeken()}
   wkTeken();
   werkHuur();werkWerken();

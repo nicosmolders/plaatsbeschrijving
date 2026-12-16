@@ -17,13 +17,13 @@
   k.addEventListener('click',function(){h.hidden?open():dicht()});
   q('#hulpSluit').addEventListener('click',dicht);
   qa('[data-vraag]').forEach(function(b){b.addEventListener('click',function(){vraag(true);open()})});
-  var DOEL={huur:'/afspraak/',werken:'/afspraak/',kantoor:'/immokantoren/'};
+  var DOEL={huur:'/?tab=huur#boek',werken:'/?tab=werken#boek',kantoor:'/immokantoren/'};
   qa('[data-hulp]').forEach(function(b){b.addEventListener('click',function(){
     var w=b.dataset.hulp;
     if(w==='vraag'||w==='terug'){vraag(w==='vraag');return}
     // een pagina kan zelf beslissen wat er gebeurt (de homepage springt naar de kalender)
     if(typeof window.nsHulpKeuze==='function'&&window.nsHulpKeuze(w)!==false){dicht();return}
-    location.href=DOEL[w]||'/afspraak/';
+    location.href=DOEL[w]||'/#boek';
   })});
   // wie al bezig is op de pagina, storen we niet; enkel op de homepage komt het hulpje vanzelf in beeld
   document.addEventListener('pointerdown',function(){gezien=true},true);
