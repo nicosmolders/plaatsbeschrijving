@@ -7,4 +7,4 @@ h1,h2,h3,h4{font-family:Outfit,system-ui,sans-serif;font-weight:600;letter-spaci
 .knop-primair:hover{background:#00507f;box-shadow:none}
 .knop-tweede,.knop-licht{box-shadow:none}
 [hidden]{display:none!important}
-@media (max-width:600px){body{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}}
+
