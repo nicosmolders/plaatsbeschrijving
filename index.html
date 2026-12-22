@@ -2,7 +2,7 @@
 
 <script type="module">const e=document.getElementById("menuKnop"),t=document.getElementById("menu");e?.addEventListener("click",()=>{const n=t?.classList.toggle("open");e.setAttribute("aria-expanded",String(!!n))});
 </script>
-<script>try{if(!sessionStorage.getItem('ipb_landing')){sessionStorage.setItem('ipb_landing',location.pathname);sessionStorage.setItem('ipb_referrer',document.referrer&&document.referrer.indexOf(location.host)<0?document.referrer:'rechtstreeks');var q=new URLSearchParams(location.search),c=['utm_source','utm_medium','utm_campaign','gclid'].map(function(k){return q.get(k)&&k+'='+q.get(k)}).filter(Boolean).join(' ');if(c)sessionStorage.setItem('ipb_campagne',c);}}catch(e){}</script><script src="/cookies.js" defer></script><!--nhoofd--><link rel="stylesheet" href="/nieuw-schil.css?v=3"><!--/nhoofd--></head><body data-astro-cid-sbfv7vrk><div class="ns ns-kop"><!--nkop--><header>
+<script>try{if(!sessionStorage.getItem('ipb_landing')){sessionStorage.setItem('ipb_landing',location.pathname);sessionStorage.setItem('ipb_referrer',document.referrer&&document.referrer.indexOf(location.host)<0?document.referrer:'rechtstreeks');var q=new URLSearchParams(location.search),c=['utm_source','utm_medium','utm_campaign','gclid'].map(function(k){return q.get(k)&&k+'='+q.get(k)}).filter(Boolean).join(' ');if(c)sessionStorage.setItem('ipb_campagne',c);}}catch(e){}</script><script src="/cookies.js" defer></script><!--nhoofd--><link rel="stylesheet" href="/nieuw-schil.css?v=4"><!--/nhoofd--></head><body data-astro-cid-sbfv7vrk><div class="ns ns-kop"><!--nkop--><header>
   <div class="w kop">
     <a class="merk" href="/" aria-label="Inplaatsbeschrijvingen, naar de startpagina"><img src="/beeld/logo-kop.png" alt="" width="165" height="141"><span>inplaatsbeschrijvingen</span></a>
     <div class="kop-rechts">
@@ -113,6 +113,12 @@
           <div class="hu-samen" id="huurSamen"></div>
           <p class="wk-vraag">Welk pand beschrijven we?</p>
           <div class="wk-adres"><label class="wk-veld straat"><span>Straat</span><input type="text" id="huStraat" autocomplete="address-line1"></label><label class="wk-veld nr"><span>Nummer</span><input type="text" id="huNr"></label><label class="wk-veld bus"><span>Bus</span><input type="text" id="huBus"></label><label class="wk-veld pc"><span>Postcode</span><input type="text" id="huPc" inputmode="numeric" maxlength="4" autocomplete="postal-code"></label><label class="wk-veld gem"><span>Gemeente</span><input type="text" id="huGem" autocomplete="address-level2"></label></div>
+          <div id="huIntrede" hidden>
+            <p class="wk-vraag" id="huIntredeKop">Hebt u de intredende plaatsbeschrijving nog?</p>
+            <label class="hu-sleep" id="huSleep"><input type="file" id="huBestand" multiple accept=".pdf,.jpg,.jpeg,.png,.heic" aria-labelledby="huIntredeKop" aria-describedby="huSleepUitleg"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4.500M7.500 9 12 4.500 16.500 9M4.500 15.500v2a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-2" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b>Sleep het bestand hierheen of <u>kies een bestand</u></b><small id="huSleepUitleg">Pdf of foto's, tot 50 MB per bestand. Optioneel, maar zo bereiden we de uittrede goed voor.</small></span></label>
+            <ul class="hu-bestanden" id="huBestanden"></ul>
+            <p class="wk-fout" id="huBestandFout" role="alert" hidden></p>
+          </div>
           <p class="wk-vraag">Wilt u er iets bij?</p>
           <div class="hu-supp">
             <label class="wk-rij"><input type="checkbox" id="suMeub"><span><b>Inventaris van het meubilair</b><small>Voor een bemeubeld pand: elk meubelstuk apart, met staat en foto. De opname duurt 45 minuten langer.</small></span><i class="wk-p" id="suMeubP"></i></label>
@@ -349,4 +355,4 @@
 <button type="button" class="hulp-knop" id="hulpKnop" aria-label="Hulp bij uw afspraak" aria-expanded="false"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 11.5a8 8 0 0 1-11.800 7L4 20l1.400-4.300A8 8 0 1 1 20.500 11.500Z"/></svg></button>
 <div class="gsmbalk"><a href="tel:+32494234083" aria-label="Bellen"><svg class="ic" width="20" height="20" aria-hidden="true"><use href="#i-tel"/></svg></a><a class="wa" href="https://wa.me/32494234083?text=Hallo%2C%20ik%20heb%20een%20vraag%20over%20een%20plaatsbeschrijving." target="_blank" rel="noopener" aria-label="WhatsApp"><svg class="ic" width="21" height="21" aria-hidden="true"><use href="#i-wa"/></svg></a><a href="mailto:info@inplaatsbeschrijvingen.be" aria-label="E-mail"><svg class="ic" width="20" height="20" aria-hidden="true"><use href="#i-mail"/></svg></a><a class="vol" href="/#boek">Afspraak maken</a></div>
 
-<!--/nvoet--></div>      <!--nscript--><script src="/nieuw-schil.js?v=3" defer></script><script src="/nieuw-pagina.js?v=3" defer></script><!--/nscript--></body> </html> 
+<!--/nvoet--></div>      <!--nscript--><script src="/nieuw-schil.js?v=3" defer></script><script src="/nieuw-pagina.js?v=4" defer></script><!--/nscript--></body> </html> 

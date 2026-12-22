@@ -28,3 +28,17 @@ html{scroll-behavior:smooth;scroll-padding-top:96px}
 @media (max-width:600px){body{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}}
 .ns .klein-voet a{display:inline;padding:0}
 .ns .voet-onder a{padding:0}
+/* uittrede: sleepvak voor de intredende plaatsbeschrijving */
+.ns .hu-sleep{position:relative;margin-top:10px;display:flex;align-items:center;gap:16px;padding:20px;border:1.5px dashed var(--lucht);border-radius:14px;color:#14618f;cursor:pointer;transition:background .15s,border-color .15s}
+.ns .hu-sleep:hover,.ns .hu-sleep.boven{background:#f0f8ff;border-color:#14618f}
+.ns .hu-sleep.boven{border-style:solid}
+.ns .hu-sleep:focus-within{outline:3px solid var(--lucht);outline-offset:2px}
+.ns .hu-sleep input{position:absolute;width:1px;height:1px;opacity:0}
+.ns .hu-sleep svg{flex:none}
+.ns .hu-sleep b{display:block;font-weight:600;font-size:15.5px;line-height:1.35;color:#111}
+.ns .hu-sleep small{display:block;margin-top:4px;font-size:13.5px;line-height:1.45;color:#4b586a}
+.ns .hu-bestanden{list-style:none;margin:10px 0 0;padding:0}
+.ns .hu-bestanden:empty{display:none}
+.ns .hu-bestanden li{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #dfe8f0;font-size:15px}
+.ns .hu-bestanden span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ns .hu-bestanden small{flex:none;color:#4b586a}

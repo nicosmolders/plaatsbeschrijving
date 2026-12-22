@@ -13,3 +13,6 @@
 /regio/                                   /#werkgebied                      301
 /plaatsbeschrijving                       /#werkgebied                      301
 /plaatsbeschrijving/                      /#werkgebied                      301
+
+# intredende plaatsbeschrijving die een klant bij zijn aanvraag oplaadde
+/i/:kenmerk https://mxjwfzqroaylsytxtdtg.supabase.co/functions/v1/intrede/:kenmerk 302

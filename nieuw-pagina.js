@@ -133,7 +133,7 @@
         if(rol==='kantoor')doel.appendChild(rij('Aangevraagd door',ik+(v('huKantoor')?', '+v('huKantoor'):'')));
       }
     }
-    function werkStap2(){var o=pand.selectedOptions[0]; q('#suMeubP').textContent=o&&o.dataset.meub?euro(o.dataset.meub)+' per partij':'op aanvraag'; samen(q('#huurSamen'),false)}
+    function werkStap2(){var o=pand.selectedOptions[0]; q('#suMeubP').textContent=o&&o.dataset.meub?euro(o.dataset.meub)+' per partij':'op aanvraag'; samen(q('#huurSamen'),false); q('#huIntrede').hidden=richting==='in'}
     function werkRol(){
       qa('#huRol button').forEach(function(b){b.classList.toggle('aan',b.dataset.rol===rol)});
       [['hh','huurder'],['hv','verhuurder']].forEach(function(x){var ik=rol===x[1]; q('#'+x[0]+'Ik').hidden=!ik; q('#'+x[0]+'Ander').hidden=ik});
@@ -157,6 +157,58 @@
     q('#huurTerug2').addEventListener('click',function(){toon(s2)});
     s2.addEventListener('input',function(){q('#huurFout2').hidden=true});
     s3.addEventListener('input',function(){q('#huurFout3').hidden=true});
+    // ---- uittrede: de klant geeft zijn intredende plaatsbeschrijving mee (functie "intrede" in StatePro) ----
+    var bestanden=[], MAX_BESTANDEN=10, sleep=q('#huSleep');
+    function mb(n){return n<1048576?Math.max(1,Math.round(n/1024))+' kB':(n/1048576).toLocaleString('nl-BE',{maximumFractionDigits:1})+' MB'}
+    function bestandFout(t){var f=q('#huBestandFout');f.textContent=t||'';f.hidden=!t}
+    function tekenBestanden(){
+      var ul=q('#huBestanden'); ul.textContent='';
+      bestanden.forEach(function(b){
+        var li=document.createElement('li'), n=document.createElement('span'), g=document.createElement('small'), w=document.createElement('button');
+        n.textContent=b.file.name; g.textContent=mb(b.file.size); w.type='button'; w.className='hu-weg'; w.textContent='Verwijder'; w.setAttribute('aria-label','Verwijder '+b.file.name);
+        w.addEventListener('click',function(){bestanden.splice(bestanden.indexOf(b),1);bestandFout('');tekenBestanden();q('#huBestand').focus()});
+        li.appendChild(n);li.appendChild(g);li.appendChild(w);ul.appendChild(li);
+      });
+    }
+    function voegToe(lijst){
+      var t='';
+      [].forEach.call(lijst||[],function(x){
+        if(!/\.(pdf|jpe?g|png|heic)$/i.test(x.name))t=x.name+' kunnen we niet lezen. Kies een pdf of een foto.';
+        else if(!x.size)t=x.name+' is leeg.';
+        else if(x.size>50*1048576)t=x.name+' is groter dan 50 MB. Mail het ons gerust, dan voegen wij het toe.';
+        else if(bestanden.length>=MAX_BESTANDEN)t='U kunt hoogstens '+MAX_BESTANDEN+' bestanden meegeven.';
+        else if(!bestanden.some(function(b){return b.file.name===x.name&&b.file.size===x.size}))bestanden.push({file:x,kenmerk:null});
+      });
+      bestandFout(t); tekenBestanden();
+    }
+    q('#huBestand').addEventListener('change',function(){voegToe(this.files);this.value=''});
+    ['dragenter','dragover'].forEach(function(e){sleep.addEventListener(e,function(ev){ev.preventDefault();sleep.classList.add('boven')})});
+    ['dragleave','drop'].forEach(function(e){sleep.addEventListener(e,function(ev){ev.preventDefault();sleep.classList.remove('boven')})});
+    sleep.addEventListener('drop',function(ev){voegToe(ev.dataTransfer&&ev.dataTransfer.files)});
+    // naast het vak losgelaten: de browser mag het bestand niet openen, anders is het formulier leeg
+    ['dragover','drop'].forEach(function(e){s2.addEventListener(e,function(ev){ev.preventDefault()})});
+    function laadOp(b,meld){
+      if(b.kenmerk)return Promise.resolve();
+      return fetch(SB.url+'/functions/v1/intrede',{method:'POST',headers:sbKop(),body:JSON.stringify({actie:'plaats',naam:b.file.name,grootte:b.file.size})}).then(function(x){return x.json()}).then(function(j){
+        if(j.status!=='ok')throw new Error(j.fout||'opladen');
+        return new Promise(function(goed,mis){
+          var x=new XMLHttpRequest(); x.open('PUT',j.url); x.setRequestHeader('Content-Type',j.type);
+          x.upload.onprogress=function(e){if(e.lengthComputable)meld(e.loaded/e.total)};
+          x.onload=function(){if(x.status>=200&&x.status<300){b.kenmerk=j.kenmerk;goed()}else mis(new Error('opladen '+x.status))};
+          x.onerror=x.ontimeout=function(){mis(new Error('opladen'))}; x.timeout=600000; x.send(b.file);
+        });
+      });
+    }
+    // Geeft de regels voor de aanvraag terug. Lukt een bestand niet, dan gaat de aanvraag gewoon door.
+    function laadAllesOp(kn){
+      if(richting==='in'||!bestanden.length)return Promise.resolve({regels:[],mislukt:0});
+      var uit={regels:[],mislukt:0}, tot=bestanden.length;
+      return bestanden.reduce(function(p,b,i){return p.then(function(){
+        var meld=function(d){kn.textContent='Bestand '+(tot>1?(i+1)+' van '+tot+' ':'')+'opladen, '+Math.round(d*100)+'%'}; meld(0);
+        return laadOp(b,meld).then(function(){uit.regels.push('Intrede '+(i+1)+': https://www.inplaatsbeschrijvingen.be/i/'+b.kenmerk)},
+          function(){uit.mislukt++;uit.regels.push('Intrede '+(i+1)+': opladen mislukt, vraag het bestand op bij de klant')});
+      })},Promise.resolve()).then(function(){kn.textContent='Bezig met versturen';return uit});
+    }
     q('#huurNaar3').addEventListener('click',function(){
       var f=q('#huurFout2'), kn=this;
       if(!v('huStraat')||!v('huNr')||!/^[1-9]\d{3}$/.test(v('huPc'))||!v('huGem')){f.textContent='Vul het volledige adres in, met een postcode van vier cijfers.';f.hidden=false;return}
@@ -219,7 +271,11 @@
       return lijst;
     }
     function verstuurHuur(kn){
-      var o=pand.selectedOptions[0], f=q('#huurFout3'), tekstKn=kn.textContent;
+      var tekstKn=kn.textContent; kn.disabled=true;
+      laadAllesOp(kn).then(function(intrede){verstuurAanvraag(kn,tekstKn,intrede)});
+    }
+    function verstuurAanvraag(kn,tekstKn,intrede){
+      var o=pand.selectedOptions[0], f=q('#huurFout3');
       var herkomst='Binnengekomen via rechtstreeks, startpagina '+location.pathname;
       try{
         var landing=sessionStorage.getItem('ipb_landing')||location.pathname, ref=sessionStorage.getItem('ipb_referrer')||'rechtstreeks', camp=sessionStorage.getItem('ipb_campagne');
@@ -236,7 +292,7 @@
         o.dataset.in?'Tarief: € '+o.dataset[richting]+' per partij':'Tarief op aanvraag',
         meubAan()&&'Bemeubeld: Bemeubeld', meubAan()&&'Inventaris meubilair: ja'+(o.dataset.meub?' (€ '+o.dataset.meub+' p.p.)':''),
         supp.length&&'Supplementen: '+supp.join(' · ')
-      ].concat(lijn('Verhuurder',vh,rol!=='verhuurder'&&q('#hvLater').checked),lijn('Huurder',hh,rol!=='huurder'&&q('#hhLater').checked),[
+      ].concat(intrede.regels,lijn('Verhuurder',vh,rol!=='verhuurder'&&q('#hvLater').checked),lijn('Huurder',hh,rol!=='huurder'&&q('#hhLater').checked),[
         rol==='kantoor'&&v('huKantoor')&&'Bedrijf: '+v('huKantoor'),
         v('huBericht')&&'Bericht: '+v('huBericht')]).filter(Boolean).join('\n');
       var lead={bedrijf_id:SB.bedrijfId,naam:(v('huVoornaam')+' '+v('huNaam')).trim(),email:v('huMail'),telefoon:v('huTel'),
@@ -257,7 +313,7 @@
       }
       function klaar(vast,voorkeur){
         q('#huurKlaar h3').textContent=vast?'Uw afspraak staat vast.':'Uw aanvraag is binnen.';
-        q('#huurDank').textContent='Bedankt, '+v('huVoornaam')+'. '+(vast?'We komen langs op '+momentTekst()+'. U krijgt meteen een bevestiging per e-mail.':(voorkeur?'Uw voorkeur voor '+momentTekst()+' bevestigen we binnen 1 werkdag.':'U hoort binnen 1 werkdag van ons.'));
+        q('#huurDank').textContent='Bedankt, '+v('huVoornaam')+'. '+(vast?'We komen langs op '+momentTekst()+'. U krijgt meteen een bevestiging per e-mail.':(voorkeur?'Uw voorkeur voor '+momentTekst()+' bevestigen we binnen 1 werkdag.':'U hoort binnen 1 werkdag van ons.'))+(intrede.mislukt?' Het opladen van uw intredende plaatsbeschrijving lukte niet. Mail ze naar info@inplaatsbeschrijvingen.be.':(intrede.regels.length?' We kregen ook uw intredende plaatsbeschrijving goed binnen.':''));
         samen(q('#huurSamen2'),true); toon(kl);
         if(window.ipbMeet)window.ipbMeet('generate_lead',{formulier:'kaart',opdracht:soortNaam(),type_pand:pandNaam(o),afspraak:vast?'ja':'nee'});
         K.sleutel='';K.data=null;
@@ -279,7 +335,7 @@
         stuurVeilig().then(function(){kn.disabled=false;kn.textContent=tekstKn;klaar(false,true)}).catch(mis);
       });
     }
-    q('#huurOpnieuw').addEventListener('click',function(){qa('input[type=text],textarea',q('[data-paneel=huur]')).forEach(function(e){e.value=''});qa('input[type=checkbox]',q('[data-paneel=huur]')).forEach(function(e){e.checked=false});rol='verhuurder';qa('.hu-extra').forEach(function(e){e.innerHTML=''});qa('[data-plus-partij]').forEach(function(k){k.hidden=false});toon(s1);K.dag=null;K.uur=null;K.melding='';laadKalender()});
+    q('#huurOpnieuw').addEventListener('click',function(){qa('input[type=text],textarea',q('[data-paneel=huur]')).forEach(function(e){e.value=''});qa('input[type=checkbox]',q('[data-paneel=huur]')).forEach(function(e){e.checked=false});rol='verhuurder';bestanden=[];bestandFout('');tekenBestanden();qa('.hu-extra').forEach(function(e){e.innerHTML=''});qa('[data-plus-partij]').forEach(function(k){k.hidden=false});toon(s1);K.dag=null;K.uur=null;K.melding='';laadKalender()});
   })();
 
   // ===== werken: zelfde panden, opties en tarieven als de configurator op de huidige site =====
