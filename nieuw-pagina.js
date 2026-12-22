@@ -28,7 +28,7 @@
   function agenda(body){body.bedrijf_id=SB.bedrijfId;return fetch(SB.url+'/functions/v1/agenda',{method:'POST',headers:sbKop(),body:JSON.stringify(body)}).then(function(r){return r.json().catch(function(){return {}}).then(function(j){return {status:r.status,j:j}})})}
   var richting='in', K={data:null,laadt:true,uit:false,dag:null,maand:null,uur:null,sleutel:'',meub:false,melding:''};
   function hoofd(t){return t.charAt(0).toUpperCase()+t.slice(1)}
-  function duurTekst(min){var du=Math.floor(min/60), dm=min%60;return du?(du===1?'een':du)+' uur'+(dm?' en '+dm+' minuten':''):dm+' minuten'}
+  function duurTekst(min){return min+' minuten'}
   function datumTekst(iso,o){var p={timeZone:'UTC'};for(var k in o)p[k]=o[k];return new Date(iso+'T12:00:00Z').toLocaleDateString('nl-BE',p)}
   function dagTekst(iso){return datumTekst(iso,{weekday:'long',day:'numeric',month:'long'})}
   function uurTekst(u){return u.replace(':','u')}
@@ -108,7 +108,8 @@
     function v(id){return q('#'+id).value.trim()}
     function euro(n){return '€ '+n}
     function toon(x){[s1,s2,s3,kl].forEach(function(e){e.hidden=e!==x}); var bk=q('#boek'), kp=q('.ns header'), g=kp?kp.getBoundingClientRect().bottom:0, t=bk.getBoundingClientRect().top; if(t<g||t>window.innerHeight*.6)window.scrollTo({top:window.scrollY+t-g-16,behavior:'smooth'})}
-    function rij(a,b){var d=document.createElement('div'), x=document.createElement('span'), y=document.createElement('b'); x.textContent=a; y.textContent=b; d.appendChild(x); d.appendChild(y); return d}
+    var RIJ_ICOON={Opdracht:'p-blad',Moment:'p-kalender',Duur:'p-klok',Adres:'i-pin',Tarief:'p-label','Spoedverslag binnen 24 uur':'p-bliksem','Inventaris meubilair':'p-lagen','Registratie contract en plaatsbeschrijving':'p-pen','Registratie plaatsbeschrijving':'p-pen'};
+    function rij(a,b){var d=document.createElement('div'), x=document.createElement('span'), y=document.createElement('b'); x.innerHTML='<svg width="19" height="19" aria-hidden="true"><use href="#'+(RIJ_ICOON[a]||'p-persoon')+'"/></svg>'; x.appendChild(document.createTextNode(a)); y.textContent=b; d.appendChild(x); d.appendChild(y); return d}
     // De samenvatting: opdracht, moment, tarief en gekozen supplementen, elk met wie of wat het telt.
     function samen(doel,alles){
       var o=pand.selectedOptions[0]; doel.innerHTML='';

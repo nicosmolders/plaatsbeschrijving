@@ -42,3 +42,6 @@ html{scroll-behavior:smooth;scroll-padding-top:96px}
 .ns .hu-bestanden li{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #dfe8f0;font-size:15px}
 .ns .hu-bestanden span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ns .hu-bestanden small{flex:none;color:#4b586a}
+.ns .hu-samen span{display:inline-flex;align-items:flex-start;gap:10px}
+.ns .hu-samen span svg{flex:none;margin-top:1px;color:#14618f}
+.ns .hu-samen div{align-items:flex-start}
